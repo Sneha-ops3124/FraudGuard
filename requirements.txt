@@ -14,3 +14,5 @@ mlflow
 pyarrow
 pytest
 httpx
+PyJWT
+redis
