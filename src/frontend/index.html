@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudGuard AI — 3D Risk & Fraud Intelligence Platform</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #060b19;
+      --bg-panel: rgba(15, 23, 42, 0.72);
+      --border-glass: rgba(56, 189, 248, 0.22);
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f43f5e;
+      --warn: #f59e0b;
+      --ok: #10b981;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: radial-gradient(circle at 20% 10%, #0f1f44 0%, #060b19 60%, #030712 100%);
+      color: var(--text); min-height: 100vh; overflow-x: hidden;
+    }
+    #three-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.75;
+    }
+    .z-main { position: relative; z-index: 2; }
+
+    .glass {
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .tilt-card {
+      transition: transform 0.18s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+      transform-style: preserve-3d;
+    }
+    .tilt-card:hover {
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: 0 25px 60px rgba(56, 189, 248, 0.18);
+    }
+
+    button {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+      font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #6366f1); color: #fff;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.3);
+    }
+    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    .btn-ghost {
+      background: rgba(30, 41, 59, 0.7); color: var(--text); border-color: rgba(148, 163, 184, 0.25);
+    }
+    .btn-ghost:hover, .btn-ghost.active {
+      background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #fff;
+    }
+    .btn-danger { background: rgba(244, 63, 94, 0.2); color: #fda4af; border-color: rgba(244, 63, 94, 0.5); }
+    .btn-danger:hover { background: #e11d48; color: #fff; }
+    .btn-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.5); }
+    .btn-ok:hover { background: #059669; color: #fff; }
+
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      background: rgba(2, 6, 23, 0.75); border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f8fafc; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+
+    #home-view {
+      max-width: 1200px; margin: 0 auto; padding: 36px 20px;
+      display: grid; grid-template-columns: 1.2fr 0.9fr; gap: 32px; align-items: center; min-height: 100vh;
+    }
+    @media (max-width: 900px) { #home-view { grid-template-columns: 1fr; } }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+      border-radius: 999px; background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-size: 12px; font-weight: 600;
+    }
+    .hero-title {
+      font-size: clamp(32px, 4.5vw, 52px); font-weight: 800; line-height: 1.1; margin: 16px 0;
+      background: linear-gradient(135deg, #ffffff 20%, #38bdf8 60%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .feature-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 24px; }
+    .mini-feat { padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148,163,184,0.15); }
+    .mini-feat b { color: #38bdf8; display: block; margin-bottom: 4px; font-size: 13px; }
+    .mini-feat span { color: var(--muted); font-size: 12px; }
+
+    .login-box { padding: 28px; }
+    .auth-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .role-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 16px; }
+    .role-chip {
+      padding: 8px; text-align: center; border-radius: 10px; font-size: 12px; font-weight: 600;
+      background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(148, 163, 184, 0.25); cursor: pointer;
+    }
+    .role-chip.selected { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #fff; }
+
+    #dashboard-view { display: none; max-width: 1320px; margin: 0 auto; padding: 18px 20px 50px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding: 14px 20px; margin-bottom: 20px;
+    }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { padding: 18px; position: relative; overflow: hidden; }
+    .kpi::after {
+      content: ""; position: absolute; top: -30px; right: -30px; width: 90px; height: 90px;
+      border-radius: 50%; background: radial-gradient(circle, rgba(56,189,248,0.22), transparent 70%);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+
+    .two-col { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; margin-bottom: 20px; }
+    @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
+
+    .panel { padding: 20px; margin-bottom: 20px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .panel-title { font-size: 16px; font-weight: 700; margin: 0; color: #e0f2fe; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 10px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+    .BLOCK, .DRIFT { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .REVIEW, .WATCH { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .APPROVE, .STABLE { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+
+    .bar-track { height: 10px; background: rgba(15, 23, 42, 0.9); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px;
+    }
+    .modal-card { max-width: 520px; width: 100%; padding: 24px; }
+  </style>
+</head>
+<body>
+  <canvas id="three-bg"></canvas>
+
+  <section id="home-view" class="z-main">
+    <div>
+      <span class="pill">● Real-Time ML + Hybrid Rules Engine v1.0</span>
+      <h1 class="hero-title">FraudGuard 3D Risk Intelligence</h1>
+      <p style="color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 560px;">
+        Score every transaction in milliseconds using point-in-time behavioral velocity, impossible travel geolocation,
+        XGBoost PR-AUC optimization, SHAP risk reasons, and role-based analyst workflows.
+      </p>
+
+      <div class="feature-pills">
+        <div class="mini-feat tilt-card">
+          <b>XGBoost + PR-AUC Core</b>
+          <span>Imbalance-aware scoring with cost-minimized thresholds &amp; explainable risk flags.</span>
+        </div>
+        <div class="mini-feat tilt-card">
+          <b>Impossible Travel &amp; Velocity</b>
+          <span>Haversine speed detection, 10m card-testing bursts, and new device/country checks.</span>
+        </div>
+        <div class="mini-feat tilt-card">
+          <b>JWT + Redis Denylist RBAC</b>
+          <span>15-min lockout after 5 failed attempts, session revocation, and Admin audit logs.</span>
+        </div>
+        <div class="mini-feat tilt-card">
+          <b>Analyst Case Command</b>
+          <span>Filter high-risk queues, inspect case timelines, and record fraud/legit verdicts.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass login-box tilt-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0; font-size:20px;" id="auth-heading">Operator Sign In</h2>
+        <span class="pill" style="font-size:11px;">Encrypted Session</span>
+      </div>
+
+      <div class="auth-mode-tabs">
+        <button class="btn-ghost active" id="mode-login-btn" onclick="setAuthMode('login')">Sign In</button>
+        <button class="btn-ghost" id="mode-register-btn" onclick="setAuthMode('register')">Create Account</button>
+      </div>
+
+      <div>
+        <p id="role-helper-text" style="color:var(--muted); font-size:12px; margin:4px 0 8px;">
+          Quick-fill a demo role below or enter credentials:
+        </p>
+        <div class="role-chips">
+          <div class="role-chip selected" id="chip-admin" onclick="selectRole('admin')">Admin</div>
+          <div class="role-chip" id="chip-analyst" onclick="selectRole('analyst')">Analyst</div>
+          <div class="role-chip" id="chip-viewer" onclick="selectRole('viewer')">Viewer</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label>Email Address</label>
+        <input id="email" type="email" value="admin@fraudguard.local" />
+      </div>
+      <div style="margin-bottom:16px;">
+        <label>Password (min 8 chars for new account)</label>
+        <input id="password" type="password" value="Admin@12345" />
+      </div>
+
+      <button class="btn-primary" id="auth-submit-btn" style="width:100%; justify-content:center; padding:12px;" onclick="submitAuth()">
+        Launch 3D Risk Dashboard →
+      </button>
+      <p id="login-error" style="color:#fda4af; font-size:12px; margin-top:10px; min-height:16px;"></p>
+    </div>
+  </section>
+
+  <section id="dashboard-view" class="z-main">
+    <div class="glass topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span style="font-size:20px; font-weight:800; color:#38bdf8;">FraudGuard 3D</span>
+        <span class="pill" id="role-pill">Role: Admin</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="user-email-label" style="font-size:13px; color:var(--muted);"></span>
+        <button class="btn-ghost" onclick="loadDashboard()">↻ Sync Data</button>
+        <button class="btn-danger" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="btn-ghost active" id="tab-btn-queue" onclick="switchTab('queue')">🛡️ Alert &amp; Review Queue</button>
+      <button class="btn-ghost" id="tab-btn-sim" onclick="switchTab('sim')">⚡ Live Transaction Scorer</button>
+      <button class="btn-ghost" id="tab-btn-rules" onclick="switchTab('rules')">⚙️ Hybrid Rules &amp; Step-Up OTP</button>
+      <button class="btn-ghost" id="tab-btn-mlops" onclick="switchTab('mlops')">📊 Model Drift (PSI) &amp; Audit Logs</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">Total Monitored</div>
+        <div class="kpi-val" id="m-total">0</div>
+      </div>
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">Auto Blocked</div>
+        <div class="kpi-val" style="color:#fda4af;" id="m-block">0</div>
+      </div>
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">In Analyst Review</div>
+        <div class="kpi-val" style="color:#fcd34d;" id="m-review">0</div>
+      </div>
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">Approved</div>
+        <div class="kpi-val" style="color:#6ee7b7;" id="m-approve">0</div>
+      </div>
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">Exposure At Risk</div>
+        <div class="kpi-val" style="color:#38bdf8;" id="m-risk">$0</div>
+      </div>
+      <div class="glass kpi tilt-card">
+        <div class="kpi-label">Fraud Prevented</div>
+        <div class="kpi-val" style="color:#a5b4fc;" id="m-prevented">$0</div>
+      </div>
+    </div>
+
+    <div id="tab-queue" class="tab-section active">
+      <div class="two-col">
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Transaction Risk Queue</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input id="search-box" placeholder="Search txn or user..." style="width:170px;" oninput="renderTable()" />
+              <select id="filter-decision" style="width:150px;" onchange="loadDashboard()">
+                <option value="">All Decisions</option>
+                <option value="BLOCK">BLOCK</option>
+                <option value="REVIEW">REVIEW</option>
+                <option value="APPROVE">APPROVE</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Txn ID</th>
+                  <th>User / Country</th>
+                  <th>Amount</th>
+                  <th>Risk Score</th>
+                  <th>Decision</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="txn-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass panel">
+          <h3 class="panel-title" style="margin-bottom:16px;">Decision Distribution &amp; Loss Mix</h3>
+          <div style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <span>BLOCK Rate</span><span id="pct-block">0%</span>
+            </div>
+            <div class="bar-track"><div id="bar-block" class="bar-fill" style="width:0%; background:#f43f5e;"></div></div>
+          </div>
+          <div style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <span>REVIEW Rate</span><span id="pct-review">0%</span>
+            </div>
+            <div class="bar-track"><div id="bar-review" class="bar-fill" style="width:0%; background:#f59e0b;"></div></div>
+          </div>
+          <div style="margin-bottom:22px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <span>APPROVE Rate</span><span id="pct-approve">0%</span>
+            </div>
+            <div class="bar-track"><div id="bar-approve" class="bar-fill" style="width:0%; background:#10b981;"></div></div>
+          </div>
+
+          <div class="mini-feat">
+            <b>Analyst SLA &amp; Queue Health</b>
+            <span id="sla-summary">Loading queue status...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-sim" class="tab-section">
+      <div class="two-col">
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Real-Time Scoring Sandbox (POST /predict)</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-ghost" onclick="presetTxn('safe')">Safe Preset</button>
+              <button class="btn-danger" onclick="presetTxn('fraud')">High-Risk Preset</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div><label>Transaction ID</label><input id="sim-id" value="txn_sim_901" /></div>
+            <div><label>User ID</label><input id="sim-user" value="user_0001" /></div>
+            <div><label>Card ID</label><input id="sim-card" value="card_0001" /></div>
+            <div><label>Merchant ID</label><input id="sim-merch" value="merch_010" /></div>
+            <div><label>MCC</label><input id="sim-mcc" value="5999" /></div>
+            <div><label>Country</label><input id="sim-country" value="GB" /></div>
+            <div><label>Home Country</label><input id="sim-home" value="IN" /></div>
+            <div><label>Device ID</label><input id="sim-device" value="dev_9001" /></div>
+            <div><label>Amount</label><input id="sim-amount" type="number" value="75000" /></div>
+            <div><label>Latitude</label><input id="sim-lat" type="number" step="0.0001" value="51.5074" /></div>
+            <div><label>Longitude</label><input id="sim-lon" type="number" step="0.0001" value="-0.1278" /></div>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn-primary" onclick="runPredict()">Run ML + Rules Prediction</button>
+          </div>
+        </div>
+
+        <div class="glass panel">
+          <h3 class="panel-title" style="margin-bottom:14px;">Model Verdict &amp; SHAP Risk Drivers</h3>
+          <div id="sim-result" class="mini-feat">
+            <b>Ready to Score</b>
+            <span>Click "Run ML + Rules Prediction" to test a live transaction against your trained XGBoost pipeline.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-rules" class="tab-section">
+      <div class="two-col">
+        <div class="glass panel">
+          <h3 class="panel-title" style="margin-bottom:14px;">Active Hybrid Rules Engine</h3>
+          <table>
+            <thead>
+              <tr><th>Rule ID</th><th>Condition</th><th>Action</th><th>Priority</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>R001</td><td>Impossible travel speed &gt; 900 km/h &amp; amount &gt; 1000</td><td><span class="badge BLOCK">BLOCK</span></td><td>10</td></tr>
+              <tr><td>R002</td><td>3+ small card-testing attempts (&lt; 100) within 10 mins</td><td><span class="badge REVIEW">REVIEW</span></td><td>20</td></tr>
+              <tr><td>R003</td><td>New device + foreign country + amount &gt; 5x user mean</td><td><span class="badge REVIEW">STEP-UP OTP</span></td><td>30</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="glass panel">
+          <h3 class="panel-title" style="margin-bottom:14px;">Step-Up OTP Challenge (/otp/request &amp; /otp/verify)</h3>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div><label>Transaction ID</label><input id="otp-txn-id" value="txn_otp_101" /></div>
+            <div><label>User ID</label><input id="otp-user-id" value="user_0001" /></div>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="requestBackendOtp()">Request Backend OTP</button>
+            <span id="otp-display" class="pill">OTP: ------</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input id="otp-input" placeholder="Enter 6-digit code" maxlength="6" />
+            <button class="btn-ok" onclick="verifyBackendOtp()">Verify OTP</button>
+          </div>
+          <p id="otp-status" style="font-size:12px; color:#7dd3fc; margin-top:10px;"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-mlops" class="tab-section">
+      <div class="two-col">
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Model Registry &amp; Live PSI Drift (/monitoring/drift)</h3>
+            <button class="btn-ghost" onclick="loadDriftReport()">↻ Refresh PSI</button>
+          </div>
+          <div class="mini-feat" style="margin-bottom:12px;">
+            <b>Champion Model: XGBoost Classifier (v1)</b>
+            <span id="drift-source">Source: loading...</span>
+          </div>
+          <div id="drift-list">Loading PSI drift metrics...</div>
+        </div>
+
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Security &amp; Review Audit Log</h3>
+            <button class="btn-ghost" onclick="loadAuditLogs()">Load Logs (Admin)</button>
+          </div>
+          <div id="audit-box" style="max-height:240px; overflow-y:auto; font-size:12px; color:var(--muted);">
+            Click "Load Logs (Admin)" to view recorded login, logout, OTP, and review events.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="case-modal" class="modal-backdrop" onclick="closeModal(event)">
+    <div class="glass modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:#38bdf8;" id="modal-title">Case Details</h3>
+        <button class="btn-ghost" onclick="document.getElementById('case-modal').style.display='none'">✕</button>
+      </div>
+      <div id="modal-body" style="font-size:13px; line-height:1.7; color:#cbd5e1;"></div>
+    </div>
+  </div>
+
+  <script>
+    (function init3D() {
+      if (!window.THREE) return;
+      const canvas = document.getElementById("three-bg");
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 26;
+
+      const globeGeo = new THREE.IcosahedronGeometry(9.5, 2);
+      const globeMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.16
+      });
+      const globe = new THREE.Mesh(globeGeo, globeMat);
+      globe.position.set(7, 0, -4);
+      scene.add(globe);
+
+      const ringGeo = new THREE.TorusGeometry(13, 0.06, 16, 100);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.25 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(7, 0, -4);
+      ring.rotation.x = 1.1;
+      scene.add(ring);
+
+      const pCount = 220;
+      const pGeo = new THREE.BufferGeometry();
+      const positions = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount * 3; i++) positions[i] = (Math.random() - 0.5) * 60;
+      pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.18, transparent: true, opacity: 0.65 });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        globe.rotation.y += 0.0022;
+        globe.rotation.x += 0.0008;
+        ring.rotation.z -= 0.003;
+        particles.rotation.y -= 0.0006;
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    document.querySelectorAll(".tilt-card").forEach((card) => {
+      card.addEventListener("mousemove", (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `perspective(900px) rotateY(${x * 6}deg) rotateX(${-y * 6}deg)`;
+      });
+      card.addEventListener("mouseleave", () => {
+        card.style.transform = "perspective(900px) rotateY(0deg) rotateX(0deg)";
+      });
+    });
+
+    let accessToken = "";
+    let currentRole = "";
+    let selectedRoleKey = "admin";
+    let allTransactions = [];
+    let authMode = "login";
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("login-error").textContent = "";
+      document.getElementById("mode-login-btn").classList.toggle("active", mode === "login");
+      document.getElementById("mode-register-btn").classList.toggle("active", mode === "register");
+
+      if (mode === "login") {
+        document.getElementById("auth-heading").textContent = "Operator Sign In";
+        document.getElementById("role-helper-text").textContent = "Quick-fill a demo role below or enter credentials:";
+        document.getElementById("auth-submit-btn").textContent = "Launch 3D Risk Dashboard →";
+        selectRole(selectedRoleKey);
+      } else {
+        document.getElementById("auth-heading").textContent = "Create New Account";
+        document.getElementById("role-helper-text").textContent = "Select a role for your new account:";
+        document.getElementById("auth-submit-btn").textContent = "Register & Open Dashboard →";
+        document.getElementById("email").value = "";
+        document.getElementById("password").value = "";
+      }
+    }
+
+    function selectRole(role) {
+      selectedRoleKey = role;
+      ["admin", "analyst", "viewer"].forEach(r => document.getElementById("chip-" + r).classList.remove("selected"));
+      document.getElementById("chip-" + role).classList.add("selected");
+
+      if (authMode === "login") {
+        const creds = {
+          admin: ["admin@fraudguard.local", "Admin@12345"],
+          analyst: ["analyst@fraudguard.local", "Analyst@12345"],
+          viewer: ["viewer@fraudguard.local", "Viewer@12345"]
+        };
+        document.getElementById("email").value = creds[role][0];
+        document.getElementById("password").value = creds[role][1];
+      }
+    }
+
+    function authHeaders() {
+      return { "Content-Type": "application/json", "Authorization": "Bearer " + accessToken };
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const errEl = document.getElementById("login-error");
+      errEl.textContent = "";
+
+      const roleMap = { admin: "Admin", analyst: "Analyst", viewer: "Viewer" };
+      const endpoint = authMode === "register" ? "/auth/register" : "/auth/login";
+      const payload = authMode === "register"
+        ? { email, password, role: roleMap[selectedRoleKey] }
+        : { email, password };
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = Array.isArray(data.detail)
+            ? data.detail.map(e => e.msg || JSON.stringify(e)).join(", ")
+            : (data.detail || "Authentication failed");
+          return;
+        }
+        accessToken = data.access_token;
+        currentRole = data.role;
+        document.getElementById("role-pill").textContent = "Role: " + currentRole;
+        document.getElementById("user-email-label").textContent = email;
+
+        document.getElementById("home-view").style.display = "none";
+        document.getElementById("dashboard-view").style.display = "block";
+        await loadDashboard();
+        await loadDriftReport();
+      } catch (err) {
+        errEl.textContent = "Network error: " + err.message;
+      }
+    }
+
+    async function logout() {
+      if (accessToken) {
+        await fetch("/auth/logout", { method: "POST", headers: authHeaders() });
+      }
+      accessToken = "";
+      document.getElementById("dashboard-view").style.display = "none";
+      document.getElementById("home-view").style.display = "grid";
+      setAuthMode("login");
+    }
+
+    function switchTab(name) {
+      ["queue", "sim", "rules", "mlops"].forEach((t) => {
+        document.getElementById("tab-" + t).classList.toggle("active", t === name);
+        document.getElementById("tab-btn-" + t).classList.toggle("active", t === name);
+      });
+    }
+
+    async function loadDashboard() {
+      if (!accessToken) return;
+      const mRes = await fetch("/metrics", { headers: authHeaders() });
+      if (mRes.ok) {
+        const m = await mRes.json();
+        const total = Math.max(1, m.total_transactions);
+        document.getElementById("m-total").textContent = m.total_transactions;
+        document.getElementById("m-block").textContent = m.decisions.BLOCK;
+        document.getElementById("m-review").textContent = m.decisions.REVIEW;
+        document.getElementById("m-approve").textContent = m.decisions.APPROVE;
+        document.getElementById("m-risk").textContent = "$" + m.at_risk_amount.toLocaleString();
+        document.getElementById("m-prevented").textContent = "$" + m.prevented_amount.toLocaleString();
+
+        const bPct = Math.round((m.decisions.BLOCK / total) * 100);
+        const rPct = Math.round((m.decisions.REVIEW / total) * 100);
+        const aPct = Math.round((m.decisions.APPROVE / total) * 100);
+        document.getElementById("pct-block").textContent = bPct + "%";
+        document.getElementById("pct-review").textContent = rPct + "%";
+        document.getElementById("pct-approve").textContent = aPct + "%";
+        document.getElementById("bar-block").style.width = bPct + "%";
+        document.getElementById("bar-review").style.width = rPct + "%";
+        document.getElementById("bar-approve").style.width = aPct + "%";
+        document.getElementById("sla-summary").textContent =
+          `${m.completed_reviews} cases reviewed by analysts. ${m.decisions.BLOCK + m.decisions.REVIEW} high/medium risk alerts tracked.`;
+      }
+
+      const dec = document.getElementById("filter-decision").value;
+      const url = dec ? `/transactions?decision=${encodeURIComponent(dec)}` : "/transactions";
+      const tRes = await fetch(url, { headers: authHeaders() });
+      if (tRes.ok) {
+        const tData = await tRes.json();
+        allTransactions = tData.items;
+        renderTable();
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById("search-box").value.toLowerCase();
+      const tbody = document.getElementById("txn-body");
+      tbody.innerHTML = "";
+
+      const rows = allTransactions.filter(
+        t => t.transaction_id.toLowerCase().includes(q) || t.user_id.toLowerCase().includes(q)
+      ).slice(0, 35);
+
+      for (const t of rows) {
+        const canReview = currentRole === "Admin" || currentRole === "Analyst";
+        const actionButtons = canReview
+          ? `<button class="btn-danger" style="padding:5px 9px;" onclick="reviewTxn('${t.transaction_id}','CONFIRMED_FRAUD')">Fraud</button>
+             <button class="btn-ok" style="padding:5px 9px;" onclick="reviewTxn('${t.transaction_id}','LEGITIMATE')">Legit</button>`
+          : `<span style="color:var(--muted); font-size:11px;">Read-only</span>`;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>${t.transaction_id}</b></td>
+          <td>${t.user_id} <span style="color:var(--muted);">(${t.country})</span></td>
+          <td>$${Number(t.amount).toLocaleString()}</td>
+          <td><b>${t.fraud_score}</b></td>
+          <td><span class="badge ${t.decision}">${t.decision}</span></td>
+          <td>${t.status}</td>
+          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${actionButtons}
+            <button class="btn-ghost" style="padding:5px 9px;" onclick='inspectCase(${JSON.stringify(t)})'>Inspect</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function reviewTxn(txnId, outcome) {
+      const res = await fetch(`/transactions/${txnId}/review`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ outcome, note: "Verified via 3D Risk Dashboard" })
+      });
+      if (res.ok) {
+        await loadDashboard();
+      } else {
+        const err = await res.json();
+        alert(err.detail || "Permission denied");
+      }
+    }
+
+    function inspectCase(txn) {
+      document.getElementById("modal-title").textContent = "Case Inspection — " + txn.transaction_id;
+      document.getElementById("modal-body").innerHTML = `
+        <p><b>User ID:</b> ${txn.user_id} | <b>Card:</b> ${txn.card_id}</p>
+        <p><b>Merchant:</b> ${txn.merchant_id} (MCC ${txn.mcc}) | <b>Country:</b> ${txn.country}</p>
+        <p><b>Amount:</b> $${Number(txn.amount).toLocaleString()} | <b>Timestamp:</b> ${txn.timestamp}</p>
+        <p><b>Model Fraud Score:</b> ${txn.fraud_score} (<span class="badge ${txn.decision}">${txn.decision}</span>)</p>
+        <p><b>Current Status:</b> ${txn.status}</p>
+        <p><b>Reviewer:</b> ${txn.reviewed_by || "Pending"} ${txn.review_note ? "— " + txn.review_note : ""}</p>
+      `;
+      document.getElementById("case-modal").style.display = "flex";
+    }
+
+    function closeModal(e) {
+      if (e.target.id === "case-modal") {
+        document.getElementById("case-modal").style.display = "none";
+      }
+    }
+
+    function presetTxn(type) {
+      if (type === "safe") {
+        document.getElementById("sim-country").value = "IN";
+        document.getElementById("sim-home").value = "IN";
+        document.getElementById("sim-device").value = "dev_0001";
+        document.getElementById("sim-amount").value = "450";
+        document.getElementById("sim-lat").value = "22.5726";
+        document.getElementById("sim-lon").value = "88.3639";
+      } else {
+        document.getElementById("sim-country").value = "GB";
+        document.getElementById("sim-home").value = "IN";
+        document.getElementById("sim-device").value = "dev_9001";
+        document.getElementById("sim-amount").value = "78000";
+        document.getElementById("sim-lat").value = "51.5074";
+        document.getElementById("sim-lon").value = "-0.1278";
+      }
+    }
+
+    async function runPredict() {
+      const payload = {
+        transaction_id: document.getElementById("sim-id").value,
+        user_id: document.getElementById("sim-user").value,
+        card_id: document.getElementById("sim-card").value,
+        merchant_id: document.getElementById("sim-merch").value,
+        mcc: document.getElementById("sim-mcc").value,
+        country: document.getElementById("sim-country").value,
+        home_country: document.getElementById("sim-home").value,
+        device_id: document.getElementById("sim-device").value,
+        amount: parseFloat(document.getElementById("sim-amount").value),
+        timestamp: new Date().toISOString(),
+        lat: parseFloat(document.getElementById("sim-lat").value),
+        lon: parseFloat(document.getElementById("sim-lon").value)
+      };
+
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const reasonsHtml = data.reasons.length
+        ? data.reasons.map(r => `<li>${r}</li>`).join("")
+        : "<li>Normal behavioral pattern detected</li>";
+
+      document.getElementById("sim-result").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <b style="font-size:16px;">Fraud Score: ${data.fraud_score}</b>
+          <span class="badge ${data.decision}">${data.decision}</span>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+          Triggered Rules: ${data.triggered_rules.length ? data.triggered_rules.join(", ") : "None"}
+        </div>
+        <b style="font-size:12px;">Top Risk Reasons:</b>
+        <ul style="margin:6px 0 0 18px; color:#cbd5e1; font-size:12px;">${reasonsHtml}</ul>
+      `;
+    }
+
+    async function requestBackendOtp() {
+      const txnId = document.getElementById("otp-txn-id").value.trim() || "txn_otp_101";
+      const userId = document.getElementById("otp-user-id").value.trim() || "user_0001";
+      const el = document.getElementById("otp-status");
+
+      const res = await fetch("/otp/request", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ transaction_id: txnId, user_id: userId })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        el.style.color = "#fda4af";
+        el.textContent = data.detail || "Failed to request OTP";
+        return;
+      }
+      document.getElementById("otp-display").textContent = "OTP: " + data.otp_code;
+      el.style.color = "#7dd3fc";
+      el.textContent = `Issued via backend for ${txnId} (TTL: ${data.expires_in_seconds}s, Max Attempts: ${data.max_attempts}).`;
+    }
+
+    async function verifyBackendOtp() {
+      const txnId = document.getElementById("otp-txn-id").value.trim() || "txn_otp_101";
+      const code = document.getElementById("otp-input").value.trim();
+      const el = document.getElementById("otp-status");
+
+      const res = await fetch("/otp/verify", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ transaction_id: txnId, code })
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        el.style.color = "#6ee7b7";
+        el.textContent = `✓ ${data.reason} — Status: ${data.new_status}`;
+      } else {
+        el.style.color = "#fda4af";
+        el.textContent = `✕ ${data.reason || data.detail || "Verification failed"}`;
+      }
+    }
+
+    async function loadDriftReport() {
+      if (!accessToken) return;
+      const res = await fetch("/monitoring/drift", { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("drift-source").textContent = "Source: " + data.source;
+
+      const listEl = document.getElementById("drift-list");
+      listEl.innerHTML = (data.features || []).map((f) => {
+        const pct = Math.min(100, Math.round((f.psi / 0.30) * 100));
+        const color = f.status === "STABLE" ? "#10b981" : (f.status === "WATCH" ? "#f59e0b" : "#f43f5e");
+        return `
+          <div style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; align-items:center;">
+              <span><b>${f.feature}</b> (PSI: ${f.psi})</span>
+              <span class="badge ${f.status}">${f.status}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${color};"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadAuditLogs() {
+      const box = document.getElementById("audit-box");
+      const res = await fetch("/auth/audit-logs", { headers: authHeaders() });
+      if (!res.ok) {
+        box.textContent = "Admin role required to view full security audit logs.";
+        return;
+      }
+      const data = await res.json();
+      if (!data.items.length) {
+        box.textContent = "No audit events recorded yet.";
+        return;
+      }
+      box.innerHTML = data.items.slice().reverse().map(
+        a => `<div style="padding:6px 0; border-bottom:1px solid rgba(148,163,184,0.12);">
+                <b style="color:#38bdf8;">[${a.event}]</b> ${a.actor} — ${a.detail}
+                <div style="font-size:11px; color:#64748b;">${a.timestamp}</div>
+              </div>`
+      ).join("");
+    }
+  </script>
+</body>
+</html>
